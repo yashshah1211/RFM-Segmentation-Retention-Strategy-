@@ -16,6 +16,13 @@ def main():
     interventions = pd.read_csv(DATA / "intervention_history.csv", parse_dates=["snapshot_date"])
 
     pre = orders[orders.order_date <= SNAPSHOT].copy()
+    # Deduplicate: Remove '_DUP' suffix and drop duplicate order rows
+    pre["order_id"] = pre["order_id"].astype(str).str.replace("_DUP", "")
+    pre = pre.drop_duplicates(subset=["order_id"])
+    # Cap outlier gross amounts at 99th percentile
+    cap_val = pre["gross_amount"].quantile(0.99)
+    pre["gross_amount"] = pre["gross_amount"].clip(upper=cap_val)
+    
     rfm = pre.groupby("customer_id").agg(
         last_order_date=("order_date", "max"),
         frequency=("order_id", "count"),
